@@ -1605,8 +1605,8 @@ private:
             [this] { m_settings.glint = Settings{}.glint; });
         m_shine = slider(m_shape, "Highlight strength", "highlight-strength", 1, &Settings::shine);
 
-        heading(page, "Optional");
-        Card* optional = page->addChild<Card>();
+        heading(m_global, "Optional");  // global only: hidden while an app is picked
+        Card* optional = m_global->addChild<Card>();
         Row* button = titledRow(optional, "Match the Launchpad button");
         m_launchpad = button->addChild<Switch>();
         m_launchpad->setName("launchpad");
