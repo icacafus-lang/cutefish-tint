@@ -186,14 +186,25 @@ def restore_launchers(keep_these=()):
     """Put your own launchers back, except the paths in keep_these."""
     for directory, _, names in os.walk(STORE + "/originals"):
         for name in names:
+            if name.endswith(".link"):
+                continue  # handled with the backup it belongs to
             backup = os.path.join(directory, name)
             target = APPS + "/" + os.path.relpath(backup, STORE + "/originals")
             if target in keep_these:
                 continue
-            if ours(target):
-                shutil.move(backup, target)
-            else:  # you or the app rewrote or removed it: leave that alone
+            link = backup + ".link"
+            if not ours(target):  # rewritten or removed since: leave that alone
                 os.remove(backup)
+            elif os.path.isfile(link):  # it was a symlink: make it one again
+                with open(link, encoding="utf-8") as handle:
+                    pointed = handle.read()
+                os.remove(target)
+                os.symlink(pointed, target)
+                os.remove(backup)
+            else:
+                shutil.move(backup, target)
+            if os.path.isfile(link):
+                os.remove(link)
 
 
 def installed_apps():
@@ -606,9 +617,22 @@ def apply(settings=None):
             target = "%s/%s.desktop" % (APPS, ident)
             if path.startswith(APPS + "/"):  # your own launcher: back it up, edit it
                 target, backup = path, backup_of(path)
+                link = backup + ".link"
                 if not ours(target):
                     os.makedirs(os.path.dirname(backup), exist_ok=True)
                     shutil.copy2(target, backup)
+                    if os.path.islink(target):  # never write through your symlink
+                        with open(link, "w", encoding="utf-8") as handle:
+                            handle.write(os.readlink(target))
+                        os.remove(target)
+                        shutil.copy2(backup, target)
+                    elif os.path.isfile(link):
+                        os.remove(link)
+                elif os.path.isfile(link):  # pick up changes to the linked file
+                    with open(link, encoding="utf-8") as handle:
+                        pointed = os.path.join(os.path.dirname(target), handle.read())
+                    if os.path.isfile(pointed):
+                        shutil.copy2(pointed, backup)
                 edited.add(target)
                 with open(target, "w", encoding="utf-8") as handle:
                     handle.write(override_text(backup, icon))
