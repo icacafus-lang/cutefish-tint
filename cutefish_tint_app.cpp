@@ -37,6 +37,7 @@
 #include "ui/painter.h"
 #include "ui/scroll_bar.h"
 #include "ui/scroll_view.h"
+#include "ui/search_field.h"
 #include "ui/segmented_control.h"
 #include "ui/slider.h"
 #include "ui/switch.h"
@@ -185,12 +186,12 @@ public:
     SizeF sizeHint() const override { return {200, 34}; }
 
 protected:
-    void layout() override { m_label->setGeometry({40, 8, geometry().width - (m_addable ? 66 : 48), 18}); }
+    void layout() override { m_label->setGeometry({40, 10, geometry().width - (m_addable ? 66 : 48), 18}); }  // 10, not 8: level with the icon
 
     void paint(Painter& painter) override
     {
         if (selected() || hasVisibleFocus())
-            painter.fillRoundedRect(localRect(), 8, Theme::current().highlight.withAlpha(0.35), Corners::Continuous);
+            painter.fillRoundedRect(localRect(), 10, Theme::current().text.withAlpha(0.14), Corners::Continuous);
         if (!m_image.isNull())
             painter.drawImage(m_image, {8, 5, 24, 24});
         if (!m_addable)
@@ -587,7 +588,7 @@ protected:
 class Shell : public View
 {
 public:
-    static constexpr double kSidebar = 220;
+    static constexpr double kSidebar = 250;
 
     Shell()
     {
@@ -1029,6 +1030,7 @@ private:
         scroll->setLayoutHints({.fillWidth = true, .fillHeight = true});
         Column* list = scroll->setContent<Column>();
         list->setSpacing(4);
+        list->setMargins({0, 0, 8, 0});  // room for the scroll bar; 10 on each side in all
         m_globalRow = list->addChild<AppRow>();
         m_globalRow->setText("Global (all apps)");
         m_globalRow->onClicked = [this] { select(""); };
@@ -1037,9 +1039,8 @@ private:
         m_adder = list->addChild<Column>();
         m_adder->setSpacing(4);
         m_adder->setLayoutHints({.fillWidth = true});
-        m_search = m_adder->addChild<TextField>();
+        m_search = m_adder->addChild<SearchField>("Search apps");
         m_search->setName("app-search");
-        m_search->setPlaceholder("Search apps");
         m_search->setLayoutHints({.fillWidth = true});
         m_search->onTextEdited = [this] { showMatches(); };
         m_adder->setVisible(false);
@@ -1450,7 +1451,7 @@ private:
     {
         auto shell = std::make_unique<Shell>();
         Column* sidebar = shell->sidebar();
-        sidebar->setMargins({10, FrostedPage::kHeader + 6, 10, 10});
+        sidebar->setMargins({10, FrostedPage::kHeader + 6, 2, 10});  // the list adds 8 on the right
         sidebar->setSpacing(8);
         Column* root = shell->content();
         FrostedPage* frosted = root->addChild<FrostedPage>();
@@ -1723,8 +1724,8 @@ int main(int argc, char** argv)
 
     Window window;
     window.setTitle("Icon Tint");
-    window.setMinimumSize({830, 480});
-    window.resize({870, 760});
+    window.setMinimumSize({860, 480});
+    window.resize({900, 760});
     window.addShortcut(ControlModifier, key::letter('q'), [&application] { application.quit(); });
 
     AppearanceApp app(application, ownDirectory());
