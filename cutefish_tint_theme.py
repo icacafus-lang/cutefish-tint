@@ -372,7 +372,7 @@ class Builder:
         dock, launcher = engine.to_picture(dock), engine.to_picture(launcher)
         big = DOCK_LARGEST + 1
         for folder, picture, size, low, high, scale in (
-                ("r/dock-32", dock, 32, SMALL + 1, 32, 1),
+                ("r/dock-32", dock, 32, 1, 32, 1),  # list sizes too
                 ("r/dock-64", dock, 64, 33, DOCK_LARGEST, 1),
                 ("r/launcher-128", launcher, 128, big, 128, 1),
                 ("r/launcher-256", launcher, 256, 129, 1024, 1),
@@ -423,6 +423,45 @@ class Builder:
             for name, section in self.sections.items():
                 handle.write("\n[%s]\n" % name)
                 handle.writelines("%s=%s\n" % item for item in section.items())
+
+
+# Programs that run many apps: their name says nothing about which one.
+GENERIC = {"sh", "bash", "env", "flatpak", "snap", "python", "python3", "java", "electron",
+           "wine", "node", "gjs", "perl", "sudo", "pkexec"}
+
+
+def alias_names(ident, entry):
+    """Other names the Dock or System Monitor may ask an app's icon by."""
+    names = [ident, entry.get("StartupWMClass", "")]
+    command = entry.get("Exec", "").split()
+    if command:
+        program = os.path.basename(command[0].strip('"'))
+        if program not in GENERIC and not program.lower().endswith(".appimage"):
+            names.append(program)
+    if "TerminalEmulator" in entry.get("Categories", "").split(";"):
+        names.append("utilities-terminal")
+    return {n.lower() for n in names if n and "/" not in n}
+
+
+def add_aliases(builder, overrides):
+    """Link each tinted app icon under its other names too."""
+    made = {}  # icon name -> the files drawn for it
+    for folder in builder.sections:
+        directory = builder.directory + "/" + folder
+        for file in os.listdir(directory):
+            made.setdefault(os.path.splitext(file)[0], []).append((directory, file))
+    for ident, _, entry in installed_apps():
+        icon = overrides[ident][1] if ident in overrides else entry["Icon"]
+        for alias in alias_names(ident, entry):
+            if alias in made or icon not in made:
+                continue
+            for directory, file in made[icon]:
+                link = directory + "/" + alias + os.path.splitext(file)[1]
+                os.symlink(file, link)
+                dated = directory + "@dated/"
+                if os.path.isfile(dated + file):
+                    os.symlink(file, dated + os.path.basename(link))
+            made[alias] = made[icon]
 
 
 def override_text(path, icon):
@@ -514,7 +553,8 @@ def build(directory, settings, original):
             overrides.pop(ident, None)
             continue
         report["apps"] += 1
-        keep(builder, source, name)
+        # No keep() here: a tinted app is tinted at list sizes too. Only the
+        # untouched ("default") branch above keeps the small originals.
 
     mode, tint, layered = plain_tint
     for name in sorted(folders):
@@ -542,6 +582,7 @@ def build(directory, settings, original):
         for directory, path in found.items():
             if source.context(directory) == "Applications":
                 builder.link("k/" + directory, source.sections[directory], path)
+    add_aliases(builder, overrides)
     builder.finish(original)
     return report, overrides
 
