@@ -12,7 +12,7 @@ Dark and tinted icons for the Cutefish desktop.
 - One-click Restore
 - Optional Launchpad button restyle
 
-##Previews
+## Previews
 <img width="1832" height="129" alt="image" src="https://github.com/user-attachments/assets/baa7f15a-ddf1-4f81-ac71-eba496f6aec7" />
 <img width="1794" height="118" alt="Pasted image" src="https://github.com/user-attachments/assets/59fce50f-192a-4b63-a5dd-fb38a9e01ace" />
 
